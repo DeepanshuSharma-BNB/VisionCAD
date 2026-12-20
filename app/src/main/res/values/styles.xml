@@ -1,0 +1,8 @@
+<resources>
+    <style name="VisionTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#07111F</item>
+        <item name="android:windowSplashScreenBackground">#07111F</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/vision</item>
+        <item name="android:colorAccent">#4BEAD5</item>
+    </style>
+</resources>

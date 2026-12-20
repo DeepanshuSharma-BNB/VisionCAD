@@ -1,0 +1,28 @@
+name: Build and verify VisionCAD
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/**','gradle/**','gradle*','*.gradle.kts','tools/**','.github/workflows/android.yml']
+
+permissions: {}
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Configure Java and Android
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Fetch and verify bundled depth model
+        run: bash tools/model.sh
+      - name: Build and run local tests
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
