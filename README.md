@@ -4,7 +4,11 @@
 
 VisionCAD 1.0 turns overlapping views of a still object into a textured 3D surface on your Android phone. Use a Ray-Ban Meta camera stream, import photos, or try the built-in ceramic vase.
 
-**What you get** is the surface visible from the middle view. Hidden sides are missing. The mesh can include background and holes along depth edges. It has approximate dimensions and needs further work for a complete 360° solid or a watertight print.
+| Start | Simulated glasses feed | Vase reconstruction |
+| :---: | :---: | :---: |
+| <img src="docs/home.png" alt="Scan options" width="240"> | <img src="docs/scan.png" alt="Capture with the synthetic video" width="240"> | <img src="docs/view.png" alt="Rotated mesh with gaps behind the vase" width="240"> |
+
+**Coverage.** VisionCAD reconstructs the surface visible from the middle view. Hidden sides are missing. The mesh can include background and holes along depth edges. It has approximate dimensions and needs further work for a complete 360° solid or a watertight print.
 
 ## First scan
 
@@ -29,7 +33,7 @@ Choose a stationary subject with a matte, detailed surface. Use diffuse light an
 
 ### Photos
 
-Choose **Import photos** and select up to 24 images in capture order. Use the same lens and zoom throughout. The scanner uses the central square of each image. A single photo is enough for an estimated depth preview.
+Choose **Import photos** and select up to 24 images in capture order. Use the same lens and zoom throughout. The scanner uses the central square of each image. Android photo pickers vary in how they return selection order. If your device reorders images, try the glasses stream. A single photo is enough for an estimated depth preview.
 
 ## How to read the result
 
@@ -75,6 +79,16 @@ python3 tools/fixture.py
 ```
 
 The [Android workflow](.github/workflows/android.yml) also installs a temporarily signed release and opens the example before running the debug tests. The simulated glasses use Meta's MockDeviceKit with a generated video. Physical pairing, optics and real Bluetooth behaviour require checks on actual glasses.
+
+### Version 1.0 verification
+
+The [Android 15 test run](https://github.com/DeepanshuSharma-BNB/VisionCAD/actions/runs/50672989048) passed all three instrumentation tests. The screenshots above are from this run.
+
+- The generated vase yielded 1,146 triangulated landmarks from 8 of 9 views. The test saved and reopened the model and checked that a 100 mm reference remained 100 mm in the exported OBJ.
+- The synthetic three-plane scene produced a near-to-far depth ratio of 0.487 against a target of 0.500. A blank frame, duplicates and pure rotation did not produce new geometry.
+- The simulated glasses produced a five-view reconstruction. The test also checked the camera permission prompt flow, stopping, reopening and backgrounding the preview.
+
+These are controlled tests with synthetic images. They do not establish measurement accuracy on real objects.
 
 ## Sign a release locally
 
