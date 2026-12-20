@@ -32,10 +32,16 @@ jobs:
           out=app/build/outputs/apk/release/app-release-unsigned.apk
           tools="$ANDROID_HOME/build-tools/37.0.0"
           mkdir -p dist
-          "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out dist/smoke.apk "$out"
+          # A new keystore per job keeps the emulator independent of Gradle's debug key.
+          smoke_key="$RUNNER_TEMP/smoke.p12"
+          keytool -genkeypair -noprompt -storetype PKCS12 -alias smoke -keystore "$smoke_key" \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=VisionCAD Emulator" -storepass changeme
+          "$tools/apksigner" sign --ks "$smoke_key" --ks-pass pass:changeme --out dist/smoke.apk "$out"
+          rm -f "$smoke_key"
           "$tools/apksigner" verify --verbose dist/smoke.apk
           "$tools/aapt2" dump permissions "$out" | tee dist/manifest.txt
-          grep -q "dev.visioncad.scanner" dist/manifest.txt
+          "$tools/aapt2" dump badging "$out" > dist/badging.txt
+          grep -F "package: name='dev.visioncad.scanner'" dist/badging.txt
           if grep -Eq 'android.permission.(CAMERA|RECORD_AUDIO|READ_MEDIA|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|ACCESS_FINE_LOCATION)' dist/manifest.txt; then exit 1; fi
           unzip -Z1 "$out" | grep -E 'libopencv|libtensorflow|tflite'
           sha256sum "$out"
@@ -53,6 +59,24 @@ jobs:
       - name: Check release, geometry, Meta mock stream and files on Android 15
         timeout-minutes: 14
         run: bash tools/emulator.sh
+      - name: Keep Android test results and synthetic previews
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-test-results
+          path: |
+            inspection/
+            dist/manifest.txt
+            dist/badging.txt
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Archive the unsigned release for local signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: VisionCAD-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Make the synthetic previews available for visual checks
         if: always() && contains(github.event.head_commit.message, '[copy-apk]') && hashFiles('inspection/*.png') != ''
         env:
