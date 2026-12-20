@@ -1,6 +1,7 @@
 package dev.visioncad
 
 import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -42,6 +43,10 @@ class MainActivity : ComponentActivity() {
     internal var exporting by mutableStateOf(false)
     internal var saved by mutableStateOf(false)
     internal var local by mutableStateOf<List<Project>>(emptyList())
+    // DAT is process-wide. Activity recreation only needs new lifecycle collectors.
+    private companion object {
+        var datInitialized=false
+    }
     private var active=false
     private var asking=false
     private val selector by lazy { AutoDeviceSelector() }
@@ -70,8 +75,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT),SystemBarStyle.dark(Color.TRANSPARENT))
         hd=getPreferences(MODE_PRIVATE).getBoolean("hd",true)
         refresh()
@@ -97,8 +102,11 @@ class MainActivity : ComponentActivity() {
     private fun initialize(): Boolean {
         if(active) return true
         try {
-            Wearables.initialize(applicationContext).onFailure { error,_ -> status=error.description }
-                .onSuccess { active=true }
+            if(!datInitialized) {
+                Wearables.initialize(applicationContext).onFailure { error,_ -> status=error.description }
+                    .onSuccess { datInitialized=true }
+            }
+            active=datInitialized
         } catch (_:Exception) {
             status="Check that Meta AI is installed and updated."
         }
@@ -210,7 +218,15 @@ class MainActivity : ComponentActivity() {
 
     internal fun pick() {
         status=null
-        media.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        try {
+            val request=PickVisualMediaRequest.Builder()
+                .setMediaType(PickVisualMedia.ImageOnly)
+                .setOrderedSelection(true)
+                .build()
+            media.launch(request)
+        } catch (_: ActivityNotFoundException) {
+            status="No photo picker is available on this device."
+        }
     }
 
     private fun task(block:suspend CoroutineScope.()->Unit) {

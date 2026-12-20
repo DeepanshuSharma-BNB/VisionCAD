@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,7 +45,7 @@ jobs:
           if grep -Eq 'android.permission.(CAMERA|RECORD_AUDIO|READ_MEDIA|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|ACCESS_FINE_LOCATION)' dist/manifest.txt; then exit 1; fi
           unzip -Z1 "$out" | grep -E 'libopencv|libtensorflow|tflite'
           sha256sum "$out"
-          zip -9 -j dist/unsigned.zip "$out"
+          "$tools/zipalign" -c -P 16 4 "$out"
       - name: Prepare disposable emulator and synthetic camera
         if: runner.environment == 'github-hosted'
         run: |
@@ -74,16 +74,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: VisionCAD-unsigned
+          compression-level: 6
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Make the synthetic previews available for visual checks
-        if: always() && contains(github.event.head_commit.message, '[copy-apk]') && hashFiles('inspection/*.png') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/stage.py inspection/*.png
-      - name: Transfer the tested unsigned APK to the offline signer
-        if: success() && contains(github.event.head_commit.message, '[copy-apk]')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/stage.py dist/unsigned.zip

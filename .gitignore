@@ -18,3 +18,8 @@ local.properties
 **/__pycache__/
 app/src/main/assets/*.tflite
 app/src/androidTest/assets/
+
+# Local owner backups and exported scans can contain private material.
+VisionCAD-Recovery*.zip
+password.txt
+VisionCAD_*.zip

@@ -110,10 +110,10 @@ class ScanTest {
             assertTrue(scan.multi && scan.ai)
             waitFor("Multi-view scan")
             for(mode in listOf("Points","Wire","Depth","Texture")) tap(mode)
-            ui.onNodeWithTag("viewer").performTouchInput { swipeLeft() }
+            ui.onNodeWithTag("viewer").performScrollTo().performTouchInput { swipeLeft() }
             tap("Reset view")
             tap("Set known distance")
-            ui.onNodeWithTag("ruler").performTouchInput {
+            ui.onNodeWithTag("ruler").performScrollTo().performTouchInput {
                 click(Offset(width*.25f,height*.50f))
                 click(Offset(width*.75f,height*.50f))
             }
@@ -172,7 +172,7 @@ class ScanTest {
             ui.onAllNodesWithText("Delete").onLast().performClick()
             ui.waitUntil(timeoutMillis=8000) { !p.dir.exists() }
         } catch(e:Throwable) {
-            ui.onRoot().printToLog("VisionTest")
+            runCatching { ui.onRoot().printToLog("VisionTest") }
             throw e
         }
     }
@@ -183,7 +183,7 @@ class ScanTest {
             movie.outputStream().use { src.copyTo(it) }
         }
         val kit=MockDeviceKit.getInstance(app.applicationContext)
-        kit.enable(MockDeviceKitConfig(initialPermissionsGranted=false))
+        kit.enable(MockDeviceKitConfig(initiallyRegistered=true,initialPermissionsGranted=false,isDevMode=true))
         try {
             kit.permissions.set(Permission.CAMERA,PermissionStatus.Denied)
             kit.permissions.setRequestResult(Permission.CAMERA,PermissionStatus.Granted)
@@ -199,13 +199,17 @@ class ScanTest {
             waitFor("SCANNING")
             ui.waitUntil(timeoutMillis=37000) { (ui.activity.live?.images?.size ?: 0)>=5 }
             note("Stream accepted "+ui.activity.live!!.images.size+" overlapping frames")
+            instrumentation.uiAutomation.takeScreenshot()?.let { preview ->
+                File(app.cacheDir,"scan.png").outputStream().use { preview.compress(Bitmap.CompressFormat.PNG,100,it) }
+            }
             tap("Finish scan")
             ui.waitUntil(timeoutMillis=65000) { ui.activity.model!=null }
             val scan=ui.activity.model!!
             assertTrue(scan.captured>=5 && scan.ai && scan.faces.isNotEmpty())
             note("Mock device result "+scan.kind+" views="+scan.geometry.views+" matches="+scan.geometry.anchors.size)
             tap("Home")
-            tap("Discard")
+            waitFor("Discard")
+            ui.onNodeWithText("Discard").performClick()
             waitFor("Open preview")
             Thread.sleep(950)
             tap("Open preview")
@@ -216,7 +220,7 @@ class ScanTest {
             assertNull(ui.activity.live)
             note("Mock registration, camera access, capture, stop, restart and foreground-only stream passed.")
         } catch (e:Throwable) {
-            ui.onRoot().printToLog("VisionTest")
+            runCatching { ui.onRoot().printToLog("VisionTest") }
             throw e
         } finally {
             kit.disable()

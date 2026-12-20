@@ -79,4 +79,7 @@ adb uninstall "$app"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 timeout 360 adb shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner" | tee inspection/test.txt
+if adb shell run-as "$app" test -s cache/scan.png; then
+    adb exec-out run-as "$app" cat cache/scan.png > inspection/scan.png
+fi
 grep -E '^OK \([1-9][0-9]* tests?\)' inspection/test.txt

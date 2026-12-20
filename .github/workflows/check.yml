@@ -8,24 +8,12 @@ jobs:
   assets:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: bash tools/model.sh
-      - name: Check Android signing library for offline owners
-        run: |
-          url="https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/8.9.2/apksig-8.9.2.jar"
-          curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/apksig.jar"
-          echo "$(curl -fsSL "$url.sha1")  $RUNNER_TEMP/apksig.jar" | sha1sum -c -
-          sha256sum "$RUNNER_TEMP/apksig.jar"
-          javap -classpath "$RUNNER_TEMP/apksig.jar" 'com.android.apksig.ApkSigner$Builder'
-      - name: Transfer the Apache-licensed signing library for local use
-        if: contains(github.event.head_commit.message, '[tools]')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/stage.py "$RUNNER_TEMP/apksig.jar"
       - name: Check OpenCV Java interfaces
         run: |
           curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/opencv/opencv/4.12.0/opencv-4.12.0.aar -o "$RUNNER_TEMP/opencv.aar"

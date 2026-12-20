@@ -39,7 +39,17 @@ internal fun estimate(app: Context, image: Bitmap): FloatArray {
             it.map(FileChannel.MapMode.READ_ONLY,fd.startOffset,fd.declaredLength)
         }
     }
-    val session=Interpreter(model,Interpreter.Options().setNumThreads(3))
+    // Some CPU delegates reject the fp16 graph during allocation or the first run.
+    return try {
+        infer(model,image,true)
+    } catch (_: RuntimeException) {
+        model.rewind()
+        infer(model,image,false)
+    }
+}
+
+private fun infer(model: ByteBuffer, image: Bitmap, useXnnpack: Boolean): FloatArray {
+    val session=Interpreter(model,Interpreter.Options().setNumThreads(3).setUseXNNPACK(useXnnpack))
     try {
         val n=MODEL*MODEL
         val inTensor=session.getInputTensor(0)
