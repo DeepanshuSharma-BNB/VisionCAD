@@ -26,3 +26,40 @@ jobs:
         run: bash tools/model.sh
       - name: Build and run local tests
         run: ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Inspect release and give the emulator a disposable signature
+        run: |
+          set -eu
+          out=app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          mkdir -p dist
+          "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out dist/smoke.apk "$out"
+          "$tools/apksigner" verify --verbose dist/smoke.apk
+          "$tools/aapt2" dump permissions "$out" | tee dist/manifest.txt
+          grep -q "dev.visioncad.scanner" dist/manifest.txt
+          if grep -Eq 'android.permission.(CAMERA|RECORD_AUDIO|READ_MEDIA|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|ACCESS_FINE_LOCATION)' dist/manifest.txt; then exit 1; fi
+          unzip -Z1 "$out" | grep -E 'libopencv|libtensorflow|tflite'
+          sha256sum "$out"
+          zip -9 -j dist/unsigned.zip "$out"
+      - name: Prepare disposable emulator and synthetic camera
+        if: runner.environment == 'github-hosted'
+        run: |
+          if [[ $(df -Pk "$HOME" | awk 'NR == 2 { print $4 }') -lt 18874368 ]]; then
+            sudo rm -rf -- /usr/share/dotnet /usr/local/share/powershell
+          fi
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          python3 tools/fixture.py
+          ./gradlew :app:assembleDebugAndroidTest
+          df -h "$HOME"
+      - name: Check release, geometry, Meta mock stream and files on Android 15
+        timeout-minutes: 14
+        run: bash tools/emulator.sh
+      - name: Make the synthetic previews available for visual checks
+        if: always() && contains(github.event.head_commit.message, '[copy-apk]') && hashFiles('inspection/*.png') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/stage.py inspection/*.png
+      - name: Transfer the tested unsigned APK to the offline signer
+        if: success() && contains(github.event.head_commit.message, '[copy-apk]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/stage.py dist/unsigned.zip
