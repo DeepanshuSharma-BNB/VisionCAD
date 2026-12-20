@@ -16,7 +16,7 @@ private const val MODEL=256
 internal const val STRIDE=5 // x,y,z,u,v
 
 internal data class Surface(
-    val images: List<Bitmap>,
+    val reference: Bitmap, val captured: Int,
     val geometry: Geometry,
     val vertices: FloatArray,
     val faces: ShortArray,
@@ -24,7 +24,6 @@ internal data class Surface(
     val ai: Boolean,
     val sample: Boolean
 ) {
-    val reference get()=images[geometry.center]
     val multi get()=geometry.anchors.isNotEmpty()
     val kind get()=if(multi) "Multi-view scan" else "AI depth estimate"
     fun distance(i: Int,j: Int): Double {
@@ -161,5 +160,5 @@ internal fun surface(images: List<Bitmap>, geometry: Geometry, model: FloatArray
         }
     }
     val map=Bitmap.createBitmap(pixels,GRID,GRID,Bitmap.Config.ARGB_8888)
-    return Surface(images,geometry,vertices,faces.copyOf(length),map,ai,sample)
+    return Surface(images[geometry.center],images.size,geometry,vertices,faces.copyOf(length),map,ai,sample)
 }
